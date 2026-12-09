@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MASTERSCAN — TTI APP</title>
+  <link rel="icon" href="logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- SheetJS for fast client-side multi-sheet Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIN PORTAL                                                          -->
+  <!-- ===================================================================== -->
+  <section id="loginView" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="logo.jpg" alt="Masterscan Logo" class="brand-logo-img brand-logo-img--lg" />
+        <div class="brand-text">
+          <h1 class="brand-name"><span class="brand-master">MASTER</span><span class="brand-scan">SCAN</span></h1>
+          <p class="brand-app-name">TTI APP</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="login-form" autocomplete="on">
+        <div class="form-group">
+          <label for="loginUserId">User Name or Mail ID</label>
+          <input
+            type="text"
+            id="loginUserId"
+            name="userId"
+            placeholder="Enter User Name or Mail ID"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              placeholder="Enter Password"
+              required
+              autocomplete="current-password"
+            />
+            <button type="button" id="togglePasswordBtn" class="eye-btn" title="Show/Hide password">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div id="loginError" class="form-error hidden" role="alert"></div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">
+          Sign In to TTI APP
+        </button>
+
+        <div class="login-auth-links">
+          <button type="button" id="openChangePwBtn" class="auth-link-btn">Change Password?</button>
+          <span class="auth-link-sep">|</span>
+          <button type="button" id="openForgotPwBtn" class="auth-link-btn">Forgot Password?</button>
+        </div>
+      </form>
+
+      <div id="previewCredentialsHint" class="preview-hint hidden">
+        <strong>Local Preview Mode:</strong> Use <code>admin</code> (or <code>admin@ttiapp.local</code>)
+        and password <code>admin123</code>, or set your Google Apps Script Web App URL in
+        <code>index.html</code> to authenticate directly against <code>TTI APP SHEET</code>.
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN AUTHENTICATED APP SHELL                                          -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="topbar" id="appTopbar">
+      <div class="topbar-left">
+        <div class="brand-inline">
+          <img src="logo.jpg" alt="Masterscan Logo" class="brand-logo-img" />
+          <div class="brand-text">
+            <span class="brand-name"><span class="brand-master">MASTER</span><span class="brand-scan">SCAN</span></span>
+            <span class="brand-app-name">TTI APP</span>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary">
+          <button type="button" id="navDashboardBtn" class="nav-btn">
+            <span class="nav-icon">&#9638;</span> Dashboard
+          </button>
+          <button type="button" id="navApplicationBtn" class="nav-btn active">
+            <span class="nav-icon">&#9783;</span> Application
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div id="connectionBadge" class="connection-pill connection-pill--preview">
+          <span class="status-dot"></span>
+          <span id="connectionBadgeText">Local Preview</span>
+        </div>
+
+        <div class="user-chip" title="Logged in user (auto-recorded in Updated By)">
+          <span class="user-avatar" id="userAvatar">A</span>
+          <div class="user-meta">
+            <span class="user-name" id="currentUserName">admin</span>
+            <span class="user-email" id="currentUserEmail"></span>
+          </div>
+        </div>
+
+        <button type="button" id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- APPLICATION VIEW                                                    -->
+    <!-- =================================================================== -->
+    <main id="applicationView" class="page-content">
+      <!-- Source & Sync Toolbar -->
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="toolbar-actions">
+            <button type="button" id="refreshOneDriveBtn" class="btn btn-primary">
+              &#8635; Refresh OneDrive Data
+            </button>
+
+            <label for="excelUploadInput" class="btn btn-secondary file-upload-btn">
+              &#8679; Upload Excel Sheet
+            </label>
+            <input
+              type="file"
+              id="excelUploadInput"
+              accept=".xlsx,.xls,.xlsm,.csv"
+              class="sr-only"
+            />
+
+            <button type="button" id="downloadExcelBtn" class="btn btn-excel">
+              &#8681; Download Excel
+            </button>
+
+            <span class="muted-text">
+              OneDrive Links: <strong id="oneDriveLinksCount">1</strong>
+            </span>
+          </div>
+
+          <div class="toolbar-status">
+            <span id="saveStateBadge" class="save-badge save-badge--idle">
+              Ready
+            </span>
+            <span id="syncSummaryText" class="muted-text"></span>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-grid">
+          <div class="filter-field">
+            <label for="appFromDate">From Date</label>
+            <input type="date" id="appFromDate" />
+          </div>
+
+          <div class="filter-field">
+            <label for="appToDate">To Date</label>
+            <input type="date" id="appToDate" />
+          </div>
+
+          <div class="filter-field">
+            <label for="appDeptFilter">Dept</label>
+            <select id="appDeptFilter">
+              <option value="">All Depts</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="appStatusFilter">Status</label>
+            <select id="appStatusFilter">
+              <option value="">All Status</option>
+              <option value="Invoiced">Invoiced</option>
+              <option value="Not Invoiced">Not Invoiced</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="appTsNoFilter">TS No</label>
+            <input type="text" id="appTsNoFilter" placeholder="Filter TS No..." />
+          </div>
+
+          <div class="filter-field">
+            <label for="appInvoiceNoFilter">Invoice No</label>
+            <input type="text" id="appInvoiceNoFilter" placeholder="Filter Invoice No..." />
+          </div>
+
+          <div class="filter-field filter-field--wide">
+            <label for="appSearchFilter">Quick Search (D No / Client / Test Method / Updated By)</label>
+            <input
+              type="text"
+              id="appSearchFilter"
+              placeholder="Search D No, Client, Test Method, Updated By..."
+            />
+          </div>
+
+          <div class="filter-actions">
+            <button type="button" id="appClearFiltersBtn" class="btn btn-outline btn-sm">
+              Clear Filters
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bulk Selection Entry Toolbar -->
+      <div class="card bulk-card" id="bulkActionCard">
+        <div class="bulk-header">
+          <div class="bulk-selection-info">
+            <span id="selectedCountBadge" class="selection-badge">0 rows selected</span>
+            <button type="button" id="selectAllFilteredBtn" class="link-btn">Select all filtered</button>
+            <button type="button" id="clearSelectionBtn" class="link-btn muted">Reset selection</button>
+          </div>
+          <span class="bulk-hint">
+            Select checkboxes below, enter values in any box, and click <strong>Proceed</strong>.
+            Checkboxes reset automatically after filling.
+          </span>
+        </div>
+
+        <div class="bulk-inputs-row">
+          <div class="bulk-field">
+            <label for="bulkInvoiceNo">Invoice No</label>
+            <input
+              type="text"
+              id="bulkInvoiceNo"
+              placeholder="Enter Invoice No (words / numbers)"
+            />
+          </div>
+
+          <div class="bulk-field">
+            <label for="bulkInvDate">Inv. Date</label>
+            <input type="date" id="bulkInvDate" />
+          </div>
+
+          <div class="bulk-field bulk-field--wide">
+            <label for="bulkRemarks">Accountant Remarks</label>
+            <input
+              type="text"
+              id="bulkRemarks"
+              placeholder="e.g. PO delay, awaiting client sign-off"
+            />
+          </div>
+
+          <div class="bulk-submit">
+            <button type="button" id="bulkProceedBtn" class="btn btn-primary btn-proceed">
+              Proceed
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Table Card -->
+      <div class="card table-card">
+        <div class="table-responsive">
+          <table class="dprs-table" id="dprsTable">
+            <thead>
+              <tr>
+                <th class="col-check">
+                  <input
+                    type="checkbox"
+                    id="selectPageCheckbox"
+                    title="Select / Deselect all rows on this page"
+                  />
+                </th>
+                <th class="col-dept">Dept</th>
+                <th class="col-dno">D No</th>
+                <th class="col-tsno">TS No</th>
+                <th class="col-date">Date</th>
+                <th class="col-client">Client</th>
+                <th class="col-method">Test Method</th>
+                <th class="col-invno">Invoice No</th>
+                <th class="col-invdate">Inv. Date</th>
+                <th class="col-status">Status</th>
+                <th class="col-remarks">Accountant Remarks</th>
+                <th class="col-updatedby">Updated By</th>
+              </tr>
+            </thead>
+            <tbody id="dprsTableBody">
+              <tr>
+                <td colspan="12" class="empty-cell">
+                  No data loaded yet. Click <strong>Refresh OneDrive Data</strong> or
+                  <strong>Upload Excel Sheet</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="pagination-bar" id="paginationBar">
+          <div class="pagination-info" id="paginationInfo">Showing 0 of 0 records</div>
+          <div class="pagination-controls">
+            <label class="page-size-label">
+              Rows:
+              <select id="pageSizeSelect">
+                <option value="50">50</option>
+                <option value="100" selected>100</option>
+                <option value="250">250</option>
+                <option value="500">500</option>
+              </select>
+            </label>
+            <button type="button" id="prevPageBtn" class="btn btn-outline btn-sm">Prev</button>
+            <span id="pageIndicator" class="page-indicator">Page 1 of 1</span>
+            <button type="button" id="nextPageBtn" class="btn btn-outline btn-sm">Next</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- DASHBOARD VIEW                                                      -->
+    <!-- =================================================================== -->
+    <main id="dashboardView" class="page-content hidden">
+      <!-- Dashboard Filter Bar -->
+      <div class="card toolbar-card">
+        <div class="dash-header-row">
+          <div>
+            <h2 class="section-title">Billing &amp; Activity Dashboard</h2>
+            <p class="muted-text">
+              Detailed status counts, per-user Updated By records, and daily entry summary.
+            </p>
+          </div>
+
+          <div class="dash-email-controls">
+            <div class="admin-mail-chip" title="Automatic daily schedule in Singapore Time (UTC+8)">
+              Auto-Send: <strong>Daily 5:50 PM SGT</strong>
+            </div>
+            <button type="button" id="dashRefreshBtn" class="btn btn-primary btn-sm">
+              &#8635; Refresh
+            </button>
+            <button type="button" id="sendSummaryNowBtn" class="btn btn-secondary btn-sm">
+              &#9993; Send Daily Summary Email Now
+            </button>
+          </div>
+        </div>
+
+        <div class="filters-grid dash-filters">
+          <div class="filter-field">
+            <label for="dashFromDate">From Date</label>
+            <input type="date" id="dashFromDate" />
+          </div>
+
+          <div class="filter-field">
+            <label for="dashToDate">To Date</label>
+            <input type="date" id="dashToDate" />
+          </div>
+
+          <div class="filter-field">
+            <label for="dashDeptFilter">Dept</label>
+            <select id="dashDeptFilter">
+              <option value="">All Depts</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="dashUpdatedByFilter">Updated By (Individual Data)</label>
+            <select id="dashUpdatedByFilter">
+              <option value="">All Users</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="dashTsStatusFilter">Timesheet Option</label>
+            <select id="dashTsStatusFilter">
+              <option value="">All Records</option>
+              <option value="collected_today">New Timesheet Collected Today</option>
+              <option value="uncollected">Uncollected Timesheet (Empty TS No)</option>
+              <option value="collected">Collected Timesheet (Has TS No)</option>
+            </select>
+          </div>
+
+          <div class="filter-actions">
+            <button type="button" id="dashResetFiltersBtn" class="btn btn-outline btn-sm">
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Filtered Records</span>
+          <span class="kpi-value" id="kpiTotal">0</span>
+          <span class="kpi-sub" id="kpiDeptSub">All departments</span>
+        </div>
+
+        <div class="kpi-card kpi-card--green">
+          <span class="kpi-label">Invoiced</span>
+          <span class="kpi-value" id="kpiInvoiced">0</span>
+          <div class="kpi-progress-track">
+            <div class="kpi-progress-bar kpi-progress-bar--green" id="kpiInvoicedBar"></div>
+          </div>
+          <span class="kpi-sub" id="kpiInvoicedPct">0% completed</span>
+        </div>
+
+        <div class="kpi-card kpi-card--red">
+          <span class="kpi-label">Not Invoiced</span>
+          <span class="kpi-value" id="kpiNotInvoiced">0</span>
+          <div class="kpi-progress-track">
+            <div class="kpi-progress-bar kpi-progress-bar--red" id="kpiNotInvoicedBar"></div>
+          </div>
+          <span class="kpi-sub" id="kpiNotInvoicedPct">0% pending</span>
+        </div>
+
+        <div class="kpi-card kpi-card--indigo">
+          <span class="kpi-label">With Accountant Remarks</span>
+          <span class="kpi-value" id="kpiRemarks">0</span>
+          <span class="kpi-sub" id="kpiUpdatedRowsSub">0 rows updated by users</span>
+        </div>
+
+        <div
+          class="kpi-card kpi-card--teal kpi-card--clickable"
+          id="kpiCollectedTodayCard"
+          role="button"
+          tabindex="0"
+          title="Click to inspect newly uploaded/collected timesheet rows from today"
+        >
+          <span class="kpi-label">New Timesheet Collected Today</span>
+          <span class="kpi-value" id="kpiCollectedToday">0</span>
+          <span class="kpi-sub" id="kpiCollectedTodaySub">Uploaded today via Excel / OneDrive</span>
+        </div>
+
+        <div
+          class="kpi-card kpi-card--amber kpi-card--clickable"
+          id="kpiUncollectedCard"
+          role="button"
+          tabindex="0"
+          title="Click to inspect rows where TS No is empty"
+        >
+          <span class="kpi-label">Uncollected Timesheet</span>
+          <span class="kpi-value" id="kpiUncollected">0</span>
+          <span class="kpi-sub" id="kpiUncollectedSub">Empty TS No rows (Click to view)</span>
+        </div>
+      </div>
+
+      <!-- Department & Updated By Summary Split -->
+      <div class="dash-two-col">
+        <div class="card dash-panel">
+          <div class="panel-header">
+            <h3>Department Status Breakdown</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Dept</th>
+                  <th class="num">Total</th>
+                  <th class="num">Uncollected</th>
+                  <th>Pending Month</th>
+                  <th>Completion</th>
+                </tr>
+              </thead>
+              <tbody id="deptBreakdownBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card dash-panel">
+          <div class="panel-header">
+            <h3>Updated By Summary (Click User to Inspect Rows)</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>User Name</th>
+                  <th class="num">Timesheets</th>
+                  <th class="num">Invoices</th>
+                  <th class="num">Invoice No</th>
+                  <th class="num">Inv. Date</th>
+                  <th class="num">Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="updatedBySummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Per-Day User Entry Summary (5:50 PM SGT Email Source) -->
+      <div class="card dash-panel">
+        <div class="panel-header panel-header--wrap">
+          <div>
+            <h3>Daily User Entry Summary (Per Day Logins &amp; Field Entries)</h3>
+            <p class="muted-text" id="dailyDateHeader">All Dates (SGT)</p>
+          </div>
+          <div class="daily-filter-controls">
+            <label for="dailyTimezoneSelect" class="daily-filter-label">Time:</label>
+            <select id="dailyTimezoneSelect" class="daily-date-input">
+              <option value="Asia/Singapore">Singapore (SGT)</option>
+              <option value="Asia/Kolkata">India (IST)</option>
+              <option value="Asia/Muscat">Oman (GST)</option>
+            </select>
+            <label for="dailyFilterDate" class="daily-filter-label">Filter Date:</label>
+            <input type="date" id="dailyFilterDate" class="daily-date-input" />
+            <button type="button" id="dailyTodayBtn" class="btn btn-outline btn-sm">Today</button>
+            <button type="button" id="dailyClearDateBtn" class="btn btn-ghost btn-sm">All Dates</button>
+          </div>
+        </div>
+        <div id="dailyActivityBody" class="daily-cards-grid"></div>
+      </div>
+
+      <!-- Individual Updated Rows Drilldown -->
+      <div class="card dash-panel">
+        <div class="panel-header panel-header--wrap">
+          <div>
+            <h3 id="individualTableTitle">Individual Updated Data (Filtered View)</h3>
+            <p class="muted-text" id="individualTableSub">
+              Showing updated records matching the selected From–To Date and Updated By user.
+            </p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" id="dashDownloadExcelBtn" class="btn btn-excel btn-sm">
+              &#8681; Download Excel
+            </button>
+            <button type="button" id="openFilteredInAppBtn" class="btn btn-outline btn-sm">
+              Edit in Application View &rarr;
+            </button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>Dept</th>
+                <th>D No</th>
+                <th>TS No</th>
+                <th>Date</th>
+                <th>Client</th>
+                <th>Test Method</th>
+                <th>Invoice No</th>
+                <th>Inv. Date</th>
+                <th>Status</th>
+                <th>Accountant Remarks</th>
+                <th>Updated By</th>
+              </tr>
+            </thead>
+            <tbody id="dashIndividualBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CHANGE PASSWORD MODAL                                                 -->
+  <!-- ===================================================================== -->
+  <div id="changePwModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changePwTitle">
+    <div class="modal-dialog modal-dialog--auth">
+      <div class="auth-modal-card">
+        <div class="auth-modal-header">
+          <div>
+            <h2 id="changePwTitle">Change Password</h2>
+            <p class="auth-modal-sub">Update your TTI APP password</p>
+          </div>
+          <button type="button" id="closeChangePwBtn" class="icon-close" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="changePwForm" class="auth-modal-form" autocomplete="off">
+          <div class="auth-field">
+            <label for="cpUserId">User Name or Mail ID</label>
+            <input
+              type="text"
+              id="cpUserId"
+              placeholder="Enter User Name or Mail ID"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="cpOldPassword">Old Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="cpOldPassword"
+                placeholder="Enter old password"
+                required
+              />
+              <button type="button" class="pw-eye-btn" data-toggle-pw="cpOldPassword" aria-label="Toggle old password visibility">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="cpNewPassword">New Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="cpNewPassword"
+                placeholder="Enter new password"
+                required
+              />
+              <button type="button" class="pw-eye-btn" data-toggle-pw="cpNewPassword" aria-label="Toggle new password visibility">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label for="cpConfirmPassword">Confirm New Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="cpConfirmPassword"
+                placeholder="Confirm new password"
+                required
+              />
+              <button type="button" class="pw-eye-btn" data-toggle-pw="cpConfirmPassword" aria-label="Toggle confirm password visibility">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="cpError" class="form-error hidden" role="alert"></div>
+
+          <div class="auth-modal-actions">
+            <button type="button" id="cancelChangePwBtn" class="btn-pill btn-pill--cancel">Cancel</button>
+            <button type="submit" id="submitChangePwBtn" class="btn-pill btn-pill--update">Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FORGOT PASSWORD MODAL                                                 -->
+  <!-- ===================================================================== -->
+  <div id="forgotPwModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forgotPwTitle">
+    <div class="modal-dialog modal-dialog--auth">
+      <div class="auth-modal-card">
+        <div class="auth-modal-header">
+          <div>
+            <h2 id="forgotPwTitle">Forgot Password</h2>
+            <p class="auth-modal-sub">
+              Your password will be emailed to the Mail ID registered in <code>TTI APP SHEET</code>.
+            </p>
+          </div>
+          <button type="button" id="closeForgotPwBtn" class="icon-close" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="forgotPwForm" class="auth-modal-form" autocomplete="off">
+          <div class="auth-field">
+            <label for="fpUserId">User Name or Mail ID</label>
+            <input
+              type="text"
+              id="fpUserId"
+              placeholder="Enter your User Name or Mail ID"
+              required
+            />
+          </div>
+
+          <div id="fpError" class="form-error hidden" role="alert"></div>
+          <div id="fpSuccess" class="form-success hidden" role="status"></div>
+
+          <div class="auth-modal-actions">
+            <button type="button" id="cancelForgotPwBtn" class="btn-pill btn-pill--cancel">Cancel</button>
+            <button type="submit" id="submitForgotPwBtn" class="btn-pill btn-pill--primary">Send Password</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Apps Script Web App URL Configuration -->
+  <script>
+    window.TTI_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkOHWgHlSXiq4oMXAvfSs4-haihVGPtaYaBhcOA_CE9A9AKTE8ReRDRJC4dg2F-smC/exec';
+  </script>
+
+  <!-- Scripts -->
+  <script src="config.js"></script>
+  <script src="excelParser.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
